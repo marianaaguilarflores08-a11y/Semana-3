@@ -1,0 +1,162 @@
+---
+title: "Manejo y Limpieza de Variables - Diabetes"
+author: "Grupo 3 - Diabetes"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    theme: cosmo
+    code-fold: show
+editor: visual
+---
+
+# 1. Configuración de Paquetes
+
+```{r}
+#| message: false
+#| warning: false
+
+# Si no están instalados, ejecutar en la consola de R:
+# install.packages(c("tidyverse", "janitor", "rio", "here"))
+
+library(tidyverse)
+library(janitor)
+library(rio)
+library(here)
+```
+
+# 2. Importación del Dataset Asignado
+
+```{r}
+# Importamos la base de datos de diabetes
+datos_diabetes <- import("diabetes.csv")
+
+# Inspección inicial de estructura
+glimpse(datos_diabetes)
+```
+
+# 3. Limpieza de Nombres
+
+```{r}
+# Normalización de nombres de columnas a snake_case
+diabetes_limpio <- datos_diabetes |>
+  clean_names()
+
+# Nombres de variables procesados
+names(diabetes_limpio)
+```
+
+# 4. Filtrado de Datos (3 Casos Requeridos)
+
+```{r}
+# Filtro 1: Pacientes mayores a 30 años
+filtro_edad <- diabetes_limpio |>
+  filter(edad > 30)
+
+# Filtro 2: Pacientes con glucosa alterada (mayor a 100)
+filtro_glucosa <- diabetes_limpio |>
+  filter(glucosa_2h > 100)
+
+# Filtro 3: Pacientes diagnosticados con diabetes y con IMC >= 25
+filtro_riesgo <- diabetes_limpio |>
+  filter(diabetes_5a == 1, imc >= 25)
+
+# Verificación de registros filtrados
+nrow(filtro_edad)
+nrow(filtro_glucosa)
+nrow(filtro_riesgo)
+```
+
+# 5. Transformación y Categorización de Variables
+
+```{r}
+# Recodificación de categorías y rangos clínicos
+diabetes_final <- diabetes_limpio |>
+  mutate(
+    # Recodificar diagnóstico a etiqueta descriptiva
+    diagnostico = case_when(
+      diabetes_5a == 1 ~ "Diabético",
+      diabetes_5a == 0 ~ "No diabético",
+      TRUE ~ NA_character_
+    ),
+    # Categorización clínica del Índice de Masa Corporal (IMC)
+    categoria_imc = case_when(
+      imc < 18.5 ~ "Bajo peso",
+      imc >= 18.5 & imc < 25 ~ "Normal",
+      imc >= 25 & imc < 30 ~ "Sobrepeso",
+      imc >= 30 ~ "Obesidad",
+      TRUE ~ "Sin dato"
+    ),
+    # Colapsar / clasificar nivel de glucosa
+    nivel_glucosa = case_when(
+      glucosa_2h < 100 ~ "Normal",
+      glucosa_2h >= 100 & glucosa_2h <= 125 ~ "Prediabetes",
+      glucosa_2h >= 126 ~ "Diabetes probable"
+    )
+  )
+
+# Vista previa de variables transformadas
+diabetes_final |>
+  select(edad, glucosa_2h, nivel_glucosa, imc, categoria_imc, diagnostico) |>
+  head(10)
+```
+
+# 6. Exportación de Resultados
+
+```{r}
+# Exportación optimizada para Excel en español (corrige tildes y columnas)
+write_excel_csv2(diabetes_final, "diabetes_limpio.csv")
+```
+
+# 7. Análisis de variables
+
+## 7.1 Variable cuantitativa: Presión sanguínea
+
+```{r}
+summary(s04_diabetes$pres_sangu)
+
+mean(s04_diabetes$pres_sangu, na.rm = TRUE)
+median(s04_diabetes$pres_sangu, na.rm = TRUE)
+sd(s04_diabetes$pres_sangu, na.rm = TRUE)
+min(s04_diabetes$pres_sangu, na.rm = TRUE)
+max(s04_diabetes$pres_sangu, na.rm = TRUE)
+```
+
+Interpretación: La presión sanguínea presentó una media de 72.41 y una mediana de 72, con una desviación estándar de 12.38. El valor mínimo fue 24 y el máximo 122. El 50 % central de los datos se ubicó entre 64 y 80. Además, se identificaron 35 valores perdidos.
+
+## 7.2 Variable cualitativa: Diabetes
+
+```{r}
+table(s04_diabetes$Diabetes)
+
+prop.table(table(s04_diabetes$Diabetes)) * 100
+```
+
+Interpretación: La variable Diabetes es cualitativa nominal dicotómica. De los 768 participantes, 500 (65.10 %) fueron clasificados como “No” y 268 (34.90 %) como “Sí”. Por lo tanto, predominan los participantes clasificados sin diabetes.
+
+## 7.3 Tabla 1. Características de la población estudiada
+
+Para la elaboración de la Tabla 1 se seleccionaron tres variables cuantitativas y tres variables cualitativas de la base de datos.
+
+```{r}
+library(gtsummary)
+
+s04_diabetes |>
+  dplyr::select(
+    Glucosa,
+    pres_sangu,
+    imc,
+    grupo_edad,
+    Diabetes,
+    insulina_cat
+  ) |>
+  tbl_summary(
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"
+    ),
+    missing = "ifany"
+  )
+```
+
+Interpretación de la Tabla 1: La Tabla 1 resume las principales características de la población estudiada. Las variables cuantitativas se presentan mediante media y desviación estándar, mientras que las variables cualitativas se presentan mediante frecuencias absolutas y porcentajes. Esto permite describir de forma resumida la distribución de las variables seleccionadas.
